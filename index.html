@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLC check-in</title>
+<style>
+  :root { --green-d:#1F4D3A; --green:#3E8E5A; --green-l:#DCEBDD; --cream:#FAF6EC; --brown:#3B2F25; --grey:#8A8F94; --line:#E3DCCB; --red:#C0504D; --amber-l:#F8E8C4; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--cream); color:var(--brown); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Gurmukhi", sans-serif; font-size:18px; line-height:1.35; }
+  .wrap { max-width:480px; margin:0 auto; padding:16px 16px 40px; }
+  .top { margin-bottom:6px; }
+  .lang { margin-top:8px; }
+  h1 { font-size:28px; margin:0; color:var(--green-d); white-space:nowrap; }
+  .sub { color:var(--grey); font-size:15px; margin:0 0 14px; }
+  .lang { display:flex; gap:6px; }
+  .lang button { border:2px solid var(--line); background:#fff; border-radius:10px; padding:6px 10px; font-size:15px; color:var(--brown); }
+  .lang button.on { border-color:var(--green-d); background:var(--green-l); font-weight:700; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }
+  .q { font-weight:700; margin:0 0 10px; }
+  .row { display:flex; gap:10px; }
+  .opt { flex:1; border:3px solid var(--line); background:#fff; border-radius:14px; padding:12px 6px; font-size:19px; font-weight:700; color:var(--brown); text-align:center; }
+  .opt.on { border-color:var(--green-d); background:var(--green-l); color:var(--green-d); }
+  .fills .opt { padding:12px 2px; font-size:17px; }
+  .photo { display:flex; align-items:center; gap:12px; width:100%; border:3px dashed var(--line); background:#fff; border-radius:14px; padding:12px; font-size:17px; color:var(--brown); text-align:left; }
+  .photo img { width:64px; height:64px; object-fit:cover; border-radius:10px; }
+  .photo svg { flex:none; }
+  input[type=file] { display:none; }
+  input[type=number], textarea { width:100%; border:3px solid var(--line); border-radius:14px; padding:12px; font-size:18px; font-family:inherit; color:var(--brown); }
+  label.small { display:block; font-size:15px; color:var(--grey); margin:12px 0 6px; }
+  .submit { width:100%; border:0; border-radius:32px; background:var(--green-d); color:#fff; font-size:21px; font-weight:700; padding:16px; margin-top:4px; }
+  .submit[disabled] { opacity:.6; }
+  .err { background:#F6DAD8; color:var(--red); border-radius:12px; padding:10px 12px; font-weight:700; margin:0 0 12px; }
+  .done { text-align:center; padding-top:20px; }
+  .done h2 { color:var(--green-d); font-size:30px; margin:8px 0 16px; }
+  .stat { text-align:left; border-radius:16px; padding:14px 16px; margin-bottom:12px; }
+  .stat .k { font-size:15px; color:var(--grey); }
+  .stat .v { font-size:34px; font-weight:700; color:var(--green-d); }
+  .stat .n { font-size:16px; }
+  .g { background:var(--green-l); } .a { background:var(--amber-l); }
+  .bad { text-align:center; padding-top:40px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycby20CVdp84PbgCSzkpq13IGsSIsxJ-wl6lavXWmeZaw4IK4tItXp28EPfhdfhTarG0/exec';
+var HOME = (new URLSearchParams(location.search).get('h') || '').trim().toUpperCase();
+var INIT = { ok: false, id: HOME, org: 'Patiala Foundation', requirePhoto: true, days: 15, loading: true };
+
+/* Hindi and Punjabi wording is a draft: have a native speaker check it before printing. */
+var T = {
+  en: { name:'English', home:'Home', due:'Check-in due', water:'Did you water the unit?', bio:'Was bioenzyme added?', fill:'How full is the unit?',
+        photo:'Photo of the unit', retake:'Tap to change photo', harvest:'Did you harvest manure since the last check-in?', kg:'Weight in kg (optional)',
+        mphoto:'Photo of the manure (optional)', notes:'Anything wrong? (optional)', yes:'Yes', no:'No', full:'Full', submit:'Submit', sending:'Sending...',
+        thanks:'Thank you', next:'Next check-in', inDays:'in {n} days', reminder:'A reminder will arrive', sofar:'Your unit so far', checkins:'check-ins',
+        kgOut:'kg of manure harvested', bad:'This link is not recognised.', bad2:'Please scan the QR on your unit again, or contact {org}.',
+        needAll:'Please answer every question.', needPhoto:'Please add a photo of the unit.', photoFail:'The photo could not be read. Please try again.', netFail:'No connection. Please try again.' },
+  hi: { name:'हिन्दी', home:'घर', due:'जाँच का समय', water:'क्या आपने यूनिट में पानी डाला?', bio:'क्या बायोएंजाइम डाला?', fill:'यूनिट कितनी भरी है?',
+        photo:'यूनिट की फोटो', retake:'फोटो बदलने के लिए दबाएँ', harvest:'क्या पिछली जाँच के बाद खाद निकाली?', kg:'वज़न किलो में (वैकल्पिक)',
+        mphoto:'खाद की फोटो (वैकल्पिक)', notes:'कुछ गड़बड़ है? (वैकल्पिक)', yes:'हाँ', no:'नहीं', full:'पूरी', submit:'जमा करें', sending:'भेज रहे हैं...',
+        thanks:'धन्यवाद', next:'अगली जाँच', inDays:'{n} दिन में', reminder:'आपको याद दिलाया जाएगा', sofar:'आपकी यूनिट अब तक', checkins:'जाँच',
+        kgOut:'किलो खाद निकाली', bad:'यह लिंक पहचाना नहीं गया।', bad2:'कृपया यूनिट पर लगा QR फिर से स्कैन करें, या {org} से संपर्क करें।',
+        needAll:'कृपया हर सवाल का जवाब दें।', needPhoto:'कृपया यूनिट की फोटो जोड़ें।', photoFail:'फोटो पढ़ी नहीं जा सकी। कृपया फिर कोशिश करें।', netFail:'कनेक्शन नहीं है। कृपया फिर कोशिश करें।' },
+  pa: { name:'ਪੰਜਾਬੀ', home:'ਘਰ', due:'ਜਾਂਚ ਦਾ ਸਮਾਂ', water:'ਕੀ ਤੁਸੀਂ ਯੂਨਿਟ ਵਿੱਚ ਪਾਣੀ ਪਾਇਆ?', bio:'ਕੀ ਬਾਇਓ-ਐਨਜ਼ਾਈਮ ਪਾਇਆ?', fill:'ਯੂਨਿਟ ਕਿੰਨੀ ਭਰੀ ਹੈ?',
+        photo:'ਯੂਨਿਟ ਦੀ ਫੋਟੋ', retake:'ਫੋਟੋ ਬਦਲਣ ਲਈ ਦਬਾਓ', harvest:'ਕੀ ਪਿਛਲੀ ਜਾਂਚ ਤੋਂ ਬਾਅਦ ਖਾਦ ਕੱਢੀ?', kg:'ਵਜ਼ਨ ਕਿਲੋ ਵਿੱਚ (ਮਰਜ਼ੀ ਅਨੁਸਾਰ)',
+        mphoto:'ਖਾਦ ਦੀ ਫੋਟੋ (ਮਰਜ਼ੀ ਅਨੁਸਾਰ)', notes:'ਕੋਈ ਸਮੱਸਿਆ? (ਮਰਜ਼ੀ ਅਨੁਸਾਰ)', yes:'ਹਾਂ', no:'ਨਹੀਂ', full:'ਪੂਰੀ', submit:'ਜਮ੍ਹਾਂ ਕਰੋ', sending:'ਭੇਜ ਰਹੇ ਹਾਂ...',
+        thanks:'ਧੰਨਵਾਦ', next:'ਅਗਲੀ ਜਾਂਚ', inDays:'{n} ਦਿਨਾਂ ਵਿੱਚ', reminder:'ਤੁਹਾਨੂੰ ਯਾਦ ਕਰਵਾਇਆ ਜਾਵੇਗਾ', sofar:'ਤੁਹਾਡੀ ਯੂਨਿਟ ਹੁਣ ਤੱਕ', checkins:'ਜਾਂਚਾਂ',
+        kgOut:'ਕਿਲੋ ਖਾਦ ਕੱਢੀ', bad:'ਇਹ ਲਿੰਕ ਪਛਾਣਿਆ ਨਹੀਂ ਗਿਆ।', bad2:'ਕਿਰਪਾ ਕਰਕੇ ਯੂਨਿਟ ਉੱਤੇ ਲੱਗਾ QR ਦੁਬਾਰਾ ਸਕੈਨ ਕਰੋ, ਜਾਂ {org} ਨਾਲ ਸੰਪਰਕ ਕਰੋ।',
+        needAll:'ਕਿਰਪਾ ਕਰਕੇ ਹਰ ਸਵਾਲ ਦਾ ਜਵਾਬ ਦਿਓ।', needPhoto:'ਕਿਰਪਾ ਕਰਕੇ ਯੂਨਿਟ ਦੀ ਫੋਟੋ ਜੋੜੋ।', photoFail:'ਫੋਟੋ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।', netFail:'ਕਨੈਕਸ਼ਨ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।' }
+};
+var FILLS = [['Quarter', '1/4'], ['Half', '1/2'], ['Three-quarter', '3/4'], ['Full', null]];
+var S = { lang:'en', watered:'', bio:'', fill:'', harvested:'', kg:'', notes:'', photo:'', manurePhoto:'', error:'', busy:false, done:null };
+var CAM = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#8A8F94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
+var CHECK = '<svg width="90" height="90" viewBox="0 0 24 24" fill="none" stroke="#3E8E5A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+function t(k) { return T[S.lang][k]; }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function yn(field, label) {
+  return '<div class="row">' + ['Yes', 'No'].map(function (v) {
+    return '<button class="opt ' + (S[field] === v ? 'on' : '') + '" data-f="' + field + '" data-v="' + v + '">' + t(v === 'Yes' ? 'yes' : 'no') + '</button>';
+  }).join('') + '</div>';
+}
+function photoBox(field, id, label, existing) {
+  return '<label class="photo" for="' + id + '">' + (existing ? '<img src="' + existing + '" alt="">' : CAM) +
+    '<span>' + esc(existing ? t('retake') : label) + '</span></label>' +
+    '<input type="file" id="' + id + '" accept="image/*" capture="environment" data-photo="' + field + '">';
+}
+function header() {
+  var langs = Object.keys(T).map(function (k) { return '<button class="' + (S.lang === k ? 'on' : '') + '" data-lang="' + k + '">' + T[k].name + '</button>'; }).join('');
+  return '<div class="top"><h1>' + esc(t('home')) + ' ' + esc(INIT.id) + '</h1><div class="lang">' + langs + '</div></div>';
+}
+
+function render() {
+  var h = '';
+  if (INIT.loading) {
+    h = '<div class="bad"><p>...</p></div>';
+  } else if (!INIT.ok) {
+    h = header().replace(esc(INIT.id), '') + '<div class="bad"><h1>' + esc(t('bad')) + '</h1><p>' + esc(t('bad2').replace('{org}', INIT.org)) + '</p></div>';
+  } else if (S.done) {
+    h = header() + '<div class="done">' + CHECK + '<h2>' + esc(t('thanks')) + '</h2>' +
+      '<div class="stat g"><div class="k">' + esc(t('next')) + '</div><div class="v">' + esc(t('inDays').replace('{n}', S.done.days)) + '</div><div class="n">' + esc(t('reminder')) + '</div></div>' +
+      '<div class="stat a"><div class="k">' + esc(t('sofar')) + '</div><div class="v">' + S.done.checkins + ' ' + esc(t('checkins')) + '</div><div class="n">' + S.done.kg + ' ' + esc(t('kgOut')) + '</div></div></div>';
+  } else {
+    h = header() + '<p class="sub">' + esc(t('due')) + '</p>' + (S.error ? '<div class="err">' + esc(S.error) + '</div>' : '') +
+      '<div class="card"><p class="q">' + esc(t('water')) + '</p>' + yn('watered') + '</div>' +
+      '<div class="card"><p class="q">' + esc(t('bio')) + '</p>' + yn('bio') + '</div>' +
+      '<div class="card"><p class="q">' + esc(t('fill')) + '</p><div class="row fills">' + FILLS.map(function (f) {
+        return '<button class="opt ' + (S.fill === f[0] ? 'on' : '') + '" data-f="fill" data-v="' + f[0] + '">' + esc(f[1] || t('full')) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="card"><p class="q">' + esc(t('photo')) + '</p>' + photoBox('photo', 'p1', t('photo'), S.photo) + '</div>' +
+      '<div class="card"><p class="q">' + esc(t('harvest')) + '</p>' + yn('harvested') +
+        (S.harvested === 'Yes' ? '<label class="small" for="kg">' + esc(t('kg')) + '</label><input type="number" inputmode="decimal" id="kg" min="0" max="500" step="0.1" value="' + esc(S.kg) + '">' +
+          '<div style="height:12px"></div>' + photoBox('manurePhoto', 'p2', t('mphoto'), S.manurePhoto) : '') + '</div>' +
+      '<div class="card"><label class="small" for="notes" style="margin-top:0">' + esc(t('notes')) + '</label><textarea id="notes" rows="2">' + esc(S.notes) + '</textarea></div>' +
+      '<button class="submit" id="go"' + (S.busy ? ' disabled' : '') + '>' + esc(S.busy ? t('sending') : t('submit')) + '</button>';
+  }
+  document.getElementById('app').innerHTML = h;
+  bind();
+}
+
+function keepText() {
+  var kg = document.getElementById('kg'), n = document.getElementById('notes');
+  if (kg) S.kg = kg.value;
+  if (n) S.notes = n.value;
+}
+
+function bind() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.onclick = function () { keepText(); S.lang = b.getAttribute('data-lang'); render(); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) {
+    b.onclick = function () { keepText(); S[b.getAttribute('data-f')] = b.getAttribute('data-v'); S.error = ''; render(); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-photo]'), function (inp) {
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      keepText();
+      shrink(f, 1280).then(function (url) { S[inp.getAttribute('data-photo')] = url; S.error = ''; render(); },
+                           function () { S.error = t('photoFail'); render(); });
+    };
+  });
+  var go = document.getElementById('go');
+  if (go) go.onclick = submit;
+}
+
+function shrink(file, max) {
+  return new Promise(function (resolve, reject) {
+    var r = new FileReader();
+    r.onerror = reject;
+    r.onload = function () {
+      var img = new Image();
+      img.onerror = reject;
+      img.onload = function () {
+        var s = Math.min(1, max / Math.max(img.width, img.height));
+        var w = Math.round(img.width * s), h = Math.round(img.height * s);
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+function submit() {
+  keepText();
+  if (!S.watered || !S.bio || !S.fill || !S.harvested) { S.error = t('needAll'); render(); window.scrollTo(0, 0); return; }
+  if (INIT.requirePhoto && !S.photo) { S.error = t('needPhoto'); render(); window.scrollTo(0, 0); return; }
+  S.busy = true; S.error = ''; render();
+  var payload = { id: INIT.id, watered: S.watered, bio: S.bio, fill: S.fill, harvested: S.harvested,
+                  kg: S.harvested === 'Yes' ? S.kg : '', notes: S.notes, photo: S.photo,
+                  manurePhoto: S.harvested === 'Yes' ? S.manurePhoto : '' };
+  var fail = function (msg) { S.busy = false; S.error = msg || t('netFail'); render(); window.scrollTo(0, 0); };
+  fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify(payload) })
+    .then(function (r) { return r.json(); })
+    .then(function (res) { if (res && res.ok) { S.busy = false; S.done = res; render(); window.scrollTo(0, 0); } else { fail(res && res.error); } })
+    .catch(function () { fail(''); });
+}
+
+render();
+if (!HOME) { INIT.loading = false; render(); }
+else {
+  fetch(API + '?action=init&h=' + encodeURIComponent(HOME), { credentials: 'omit' })
+    .then(function (r) { return r.json(); })
+    .then(function (info) { INIT = info; INIT.loading = false; INIT.id = INIT.id || HOME; render(); })
+    .catch(function () { INIT.loading = false; INIT.ok = false; render(); });
+}
+</script>
+</body>
+</html>
