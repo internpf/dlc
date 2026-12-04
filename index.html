@@ -104,7 +104,6 @@ function render() {
   } else {
     h = header() + '<p class="sub">' + esc(t('due')) + '</p>' + (S.error ? '<div class="err">' + esc(S.error) + '</div>' : '') +
       '<div class="card"><p class="q">' + esc(t('water')) + '</p>' + yn('watered') + '</div>' +
-      '<div class="card"><p class="q">' + esc(t('bio')) + '</p>' + yn('bio') + '</div>' +
       '<div class="card"><p class="q">' + esc(t('fill')) + '</p><div class="row fills">' + FILLS.map(function (f) {
         return '<button class="opt ' + (S.fill === f[0] ? 'on' : '') + '" data-f="fill" data-v="' + f[0] + '">' + esc(f[1] || t('full')) + '</button>'; }).join('') + '</div></div>' +
       '<div class="card"><p class="q">' + esc(t('photo')) + '</p>' + photoBox('photo', 'p1', t('photo'), S.photo) + '</div>' +
@@ -165,10 +164,10 @@ function shrink(file, max) {
 
 function submit() {
   keepText();
-  if (!S.watered || !S.bio || !S.fill || !S.harvested) { S.error = t('needAll'); render(); window.scrollTo(0, 0); return; }
+  if (!S.watered || !S.fill || !S.harvested) { S.error = t('needAll'); render(); window.scrollTo(0, 0); return; }
   if (INIT.requirePhoto && !S.photo) { S.error = t('needPhoto'); render(); window.scrollTo(0, 0); return; }
   S.busy = true; S.error = ''; render();
-  var payload = { id: INIT.id, watered: S.watered, bio: S.bio, fill: S.fill, harvested: S.harvested,
+  var payload = { id: INIT.id, watered: S.watered, fill: S.fill, harvested: S.harvested,
                   kg: S.harvested === 'Yes' ? S.kg : '', notes: S.notes, photo: S.photo,
                   manurePhoto: S.harvested === 'Yes' ? S.manurePhoto : '' };
   var fail = function (msg) { S.busy = false; S.error = msg || t('netFail'); render(); window.scrollTo(0, 0); };
